@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ทำเนียบทีม — Atelier Roster</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Noto+Serif+Thai:wght@400;500;600;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root{
+    --paper:#F3ECDD; --paper-deep:#EAE0C8; --paper-card:#FBF7EE;
+    --ink:#211D18; --ink-soft:rgba(33,29,24,0.58); --ink-faint:rgba(33,29,24,0.32);
+    --brass:#A9812E; --emerald:#2C4638; --emerald-dk:#233A2E;
+    --oxblood:#7A2E2E; --bench:#4A2323; --staffbg:#1F3A52; --medbg:#3B2A52;
+    --line:rgba(33,29,24,0.14);
+    --good:#2E7D32; --mid:#C48A1E; --bad:#B03A2E;
+  }
+  body.theme-club{ --brass:#1D4ED8; --oxblood:#B91C1C; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background: radial-gradient(circle at 1px 1px, rgba(33,29,24,0.05) 1px, transparent 0) 0 0/22px 22px, var(--paper);
+    color: var(--ink); font-family:'Noto Serif Thai', serif; min-height:100vh; padding: 20px 8px 50px;
+  }
+  .wrap{ max-width: 440px; margin:0 auto; }
+  body.view-only .edit-only{ display:none !important; }
+
+  header{ text-align:center; padding: 4px 0 18px; position:relative; }
+  .crest-slot{
+    width:50px; height:50px; border-radius:50%; margin: 0 auto 8px; background: var(--paper-card);
+    border: 2px dashed var(--brass); display:flex; align-items:center; justify-content:center;
+    overflow:hidden; cursor:pointer; position:relative;
+  }
+  .crest-slot img{ width:100%; height:100%; object-fit:cover; }
+  .crest-slot .plus-icon{ font-size:16px; color:var(--brass); font-family:'Playfair Display', serif; }
+  .crest-slot .clear-x{
+    position:absolute; top:1px; right:1px; width:14px; height:14px; border-radius:50%;
+    background: rgba(33,29,24,0.7); color: var(--paper-card); font-size:9px;
+    display:flex; align-items:center; justify-content:center; opacity:0; transition:opacity .15s;
+  }
+  .crest-slot:hover .clear-x{ opacity:1; }
+  .eyebrow{ font-family:'EB Garamond', serif; font-style: italic; letter-spacing:.16em; text-transform: uppercase; font-size: 10.5px; color: var(--brass); margin-bottom: 6px; }
+  h1{ font-family:'Noto Serif Thai', serif; font-weight:700; font-size: clamp(22px, 7vw, 30px); margin: 0 0 6px; }
+  .sub{ font-family:'EB Garamond', serif; font-size: 13px; font-style: italic; color: var(--ink-soft); line-height:1.45; }
+  .status{ font-family:'EB Garamond', serif; font-size: 10.5px; color: var(--ink-faint); margin-top: 5px; line-height:1.6; }
+  .header-btns{ display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-top:10px; }
+  .title-edit-btn{
+    background:none; border: 1px solid var(--ink-faint); color: var(--ink);
+    font-family:'EB Garamond', serif; font-size:11px; padding: 5px 12px; border-radius: 2px; cursor:pointer;
+  }
+  .title-edit-btn:hover{ border-color: var(--brass); color: var(--brass); }
+  .mode-switch{ display:flex; justify-content:center; gap:6px; margin-top:12px; }
+  .mode-btn{
+    font-family:'EB Garamond', serif; font-size: 12.5px; padding: 6px 16px; border-radius: 3px;
+    border: 1px solid var(--brass); background: var(--paper-card); color: var(--ink); cursor:pointer;
+  }
+  .mode-btn.active{ background: var(--brass); color: var(--paper-card); font-weight:600; }
+
+  .section-label{
+    font-family:'EB Garamond', serif; font-style: italic; letter-spacing:.08em; font-size: 12.5px;
+    color: var(--brass); display:flex; align-items:center; gap: 8px; margin: 22px 0 10px;
+  }
+  .section-label::before, .section-label::after{ content:""; flex:1; height:1px; background: var(--line); }
+  .hint{ text-align:center; font-family:'EB Garamond', serif; font-style: italic; font-size: 10.5px; color: var(--ink-faint); margin-top: -4px; }
+
+  .search-input{
+    width:100%; padding: 7px 10px; margin-bottom:8px; border: 1px solid var(--line); border-radius: 3px;
+    font-family:'Noto Serif Thai', serif; font-size: 13px; background: var(--paper-card); color:var(--ink);
+  }
+
+  .stats-bar{
+    display:flex; justify-content:space-around; background: var(--paper-deep); border:1px solid var(--line);
+    border-radius:4px; padding:8px 4px; margin-bottom:10px; font-family:'EB Garamond', serif;
+  }
+  .stats-bar .stat{ text-align:center; }
+  .stats-bar .stat b{ display:block; font-family:'Playfair Display', serif; font-size:15px; color:var(--brass); }
+  .stats-bar .stat span{ font-size:9.5px; color:var(--ink-soft); }
+
+  .tray-panel{ background: var(--paper-deep); border: 1px solid var(--line); border-radius: 4px; padding: 10px 8px; }
+  .tray{
+    display:flex; gap: 8px; overflow-x:auto; padding: 4px 2px 10px; scrollbar-width: thin;
+    scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+  }
+  .add-plate{
+    flex: 0 0 auto; width: 50px; height: 64px; border: 1.5px dashed var(--ink-faint); border-radius: 3px;
+    background: var(--paper-card); display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:3px; cursor:pointer; color: var(--ink-soft); scroll-snap-align: start;
+  }
+  .add-plate:hover{ border-color: var(--brass); color: var(--brass); }
+  .add-plate .plus-icon{ font-size: 15px; font-family:'Playfair Display', serif; }
+  .add-plate span{ font-family:'EB Garamond', serif; font-size: 8.5px; }
+  .proof{
+    flex: 0 0 auto; width: 50px; height: 64px; position:relative; background: var(--paper-card);
+    border: 1px solid var(--line); border-radius: 3px; overflow:visible; cursor: pointer;
+    box-shadow: 0 2px 4px rgba(33,29,24,0.12); transition: transform .15s, outline .15s; touch-action: pan-y;
+    scroll-snap-align: start;
+  }
+  .proof img{ width:100%; height:100%; object-fit:cover; display:block; border-radius:3px; }
+  .proof.selected{ outline: 2px solid var(--brass); outline-offset:2px; transform: translateY(-2px); }
+  .proof .pin{ position:absolute; top:2px; left:2px; width:8px; height:8px; border-radius:50%; background: var(--oxblood); z-index:3; }
+  .proof .trash{
+    position:absolute; top:-4px; right:-4px; width:14px; height:14px; border-radius:50%;
+    background: rgba(33,29,24,0.75); color: var(--paper-card); font-size:9px;
+    display:flex; align-items:center; justify-content:center; opacity:0; transition: opacity .15s; z-index:4;
+  }
+  .proof:hover .trash{ opacity:1; }
+  .tray-empty{ font-family:'EB Garamond', serif; font-style: italic; font-size: 11px; color: var(--ink-faint); padding: 12px 6px; }
+
+  .formation-picker{ display:flex; gap:6px; overflow-x:auto; padding: 2px 2px 8px; }
+  .formation-btn{
+    flex:0 0 auto; font-family:'EB Garamond', serif; font-size: 12px; letter-spacing:.03em;
+    padding: 6px 12px; border-radius: 3px; border: 1px solid var(--brass); background: var(--paper-card);
+    color: var(--ink); cursor:pointer;
+  }
+  .formation-btn.active{ background: var(--brass); color: var(--paper-card); font-weight:600; }
+  .team-label{ font-family:'EB Garamond', serif; font-style:italic; font-size:11.5px; text-align:center; margin-bottom:4px; }
+  .team-label.red{ color:#C1443C; } .team-label.blue{ color:#3B6FC1; }
+
+  .dark-panel{ border-radius: 6px; padding: 14px 6px 10px; position:relative; overflow:visible; }
+  .pitch{ background: repeating-linear-gradient(to bottom, var(--emerald) 0 26px, var(--emerald-dk) 26px 52px); border: 1px solid rgba(243,236,221,0.25); overflow:hidden; }
+  .pitch-halfline{ position:absolute; top:14px; left:4%; right:4%; height:1px; background: rgba(243,236,221,0.35); }
+  .pitch-circle{ position:absolute; top:14px; left:50%; transform: translate(-50%,-50%); width: 64px; height:32px; border: 1px solid rgba(243,236,221,0.35); border-top:none; border-radius: 0 0 32px 32px; }
+  .pitch-box-outer{ position:absolute; bottom:0; left:22%; right:22%; height:44px; border: 1px solid rgba(243,236,221,0.35); border-bottom:none; }
+  .pitch-box-inner{ position:absolute; bottom:0; left:36%; right:36%; height:20px; border: 1px solid rgba(243,236,221,0.35); border-bottom:none; }
+  .pitch-spot{ position:absolute; bottom:24px; left:50%; transform:translateX(-50%); width:4px; height:4px; border-radius:50%; background: rgba(243,236,221,0.4); }
+  .pitch-rows{ position:relative; z-index:2; display:flex; flex-direction:column; gap: 12px; }
+
+  .pitch-full{ background: repeating-linear-gradient(to bottom, var(--emerald) 0 26px, var(--emerald-dk) 26px 52px); border: 1px solid rgba(243,236,221,0.25); border-radius:6px; padding:10px 6px; position:relative; overflow:hidden; }
+  .pitch-full-mid{ position:absolute; top:50%; left:4%; right:4%; height:1px; background: rgba(243,236,221,0.4); z-index:2; }
+  .pitch-full-circle{ position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:60px; height:60px; border:1px solid rgba(243,236,221,0.4); border-radius:50%; z-index:2; }
+  .half-block{ position:relative; z-index:3; display:flex; flex-direction:column; gap:8px; padding: 8px 0; }
+  .half-block.blue-half{ padding-bottom:20px; }
+  .half-block.red-half{ padding-top:20px; }
+
+  .subs-panel{ background: var(--bench); border: 1px solid rgba(243,236,221,0.15); }
+  .staff-panel{ background: var(--staffbg); border: 1px solid rgba(243,236,221,0.15); }
+  .medical-panel{ background: var(--medbg); border: 1px solid rgba(243,236,221,0.15); }
+  .flat-row{ display:flex; gap: 10px; overflow-x:auto; padding: 4px; position:relative; z-index:2; }
+  .flat-row.wrap-row{ flex-wrap: wrap; justify-content:center; overflow:visible; }
+
+  .pyramid{ display:flex; flex-direction:column; align-items:center; gap: 10px; }
+  .prow{ display:grid; gap: 6px; width:100%; justify-content:center; }
+  .prow[data-cols="1"]{ grid-template-columns: repeat(1, 62px); }
+  .prow[data-cols="2"]{ grid-template-columns: repeat(2, minmax(0,1fr)); max-width:190px; margin:0 auto; }
+  .prow[data-cols="3"]{ grid-template-columns: repeat(3, minmax(0,1fr)); max-width:250px; margin:0 auto; }
+
+  .frow{ display:grid; gap: 6px; width:100%; }
+  .frow[data-cols="1"]{ grid-template-columns: repeat(1, 60px); justify-content:center; }
+  .frow[data-cols="2"]{ grid-template-columns: repeat(2, minmax(0,1fr)); max-width:200px; margin:0 auto; }
+  .frow[data-cols="3"]{ grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .frow[data-cols="4"]{ grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .frow[data-cols="5"]{ grid-template-columns: repeat(5, minmax(0,1fr)); }
+
+  .slot-wrap{ display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0; }
+  .slot-wrap.flat{ flex:0 0 auto; width:56px; }
+  .slot{ position:relative; width: 100%; max-width: 60px; aspect-ratio: 4/5; background: rgba(251,247,238,0.92); cursor:pointer; touch-action: pan-y; }
+  .slot.selected-slot{ box-shadow: 0 0 0 3px rgba(169,129,46,0.5); }
+  .slot-frame{ position:absolute; inset:0; border: 1px solid var(--line); }
+  .corner{ position:absolute; width:8px; height:8px; border-color: var(--brass); border-style:solid; }
+  .corner.tl{ top:-1px; left:-1px; border-width:2px 0 0 2px; }
+  .corner.tr{ top:-1px; right:-1px; border-width:2px 2px 0 0; }
+  .corner.bl{ bottom:-1px; left:-1px; border-width:0 0 2px 2px; }
+  .corner.br{ bottom:-1px; right:-1px; border-width:0 2px 2px 0; }
+  .slot.slot-hover .corner{ border-color: var(--oxblood); }
+  .slot.slot-hover{ box-shadow: 0 0 0 3px rgba(169,129,46,0.28); }
+  .slot img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .slot-silhouette{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; opacity:.3; }
+  .slot-silhouette svg{ width: 50%; height:50%; }
+  .slot .clear-x{
+    position:absolute; top:1px; right:1px; z-index:4; width:13px; height:13px; border-radius:50%;
+    background: rgba(33,29,24,0.7); color: var(--paper-card); font-size:9px;
+    display:flex; align-items:center; justify-content:center; opacity:0; transition: opacity .15s;
+  }
+  .slot:hover .clear-x{ opacity:1; }
+  .stat-badge{
+    position:absolute; top:-4px; left:-4px; width:17px; height:17px; border-radius:50%;
+    background: var(--brass); color: var(--paper-card); font-family:'Playfair Display', serif; font-weight:700;
+    font-size: 8.5px; display:flex; align-items:center; justify-content:center; border:1px solid var(--paper-card); z-index:3;
+  }
+  .jersey-badge{
+    position:absolute; bottom:-4px; left:-4px; width:15px; height:15px; border-radius:3px;
+    background: var(--ink); color: var(--paper); font-family:'EB Garamond',serif; font-size: 8px;
+    display:flex; align-items:center; justify-content:center; z-index:3;
+  }
+  .captain-badge{
+    position:absolute; bottom:-4px; right:-4px; width:14px; height:14px; border-radius:50%;
+    background: var(--oxblood); color: var(--paper); font-size: 8px; font-weight:700;
+    display:flex; align-items:center; justify-content:center; z-index:3; border:1px solid var(--paper-card);
+  }
+  .crown-badge{ position:absolute; top:-9px; left:50%; transform:translateX(-50%); font-size:12px; z-index:5; }
+  .new-badge{
+    position:absolute; top:-4px; right:16px; background:var(--oxblood); color:var(--paper); font-size:7px;
+    font-family:'EB Garamond',serif; font-weight:700; padding:1px 4px; border-radius:2px; z-index:3;
+  }
+
+  .role{ font-family:'EB Garamond', serif; font-size: 8.8px; letter-spacing:.02em; text-align:center; line-height:1.1; color: var(--ink); }
+  .dark-panel .role, .pitch-full .role{ color: var(--paper); }
+  .role .code{ display:block; font-family:'Playfair Display', serif; font-weight:700; font-size: 9.5px; }
+  .role small{ display:block; font-size:7.8px; opacity:.7; font-style: italic; }
+
+  input[type=file]{ display:none; }
+
+  footer{ text-align:center; margin-top: 26px; font-family:'EB Garamond', serif; font-style: italic; font-size: 10.5px; color: var(--ink-faint); }
+  footer a{ color: var(--brass); cursor:pointer; margin: 0 4px; }
+
+  .toast{
+    position: fixed; bottom: 16px; left:50%; transform: translateX(-50%) translateY(20px);
+    background: var(--ink); border: 1px solid var(--brass); color: var(--paper);
+    padding: 8px 16px; border-radius: 2px; font-family:'EB Garamond', serif; font-style:italic; font-size: 12px;
+    opacity:0; transition: opacity .2s, transform .2s; pointer-events:none; z-index: 60;
+  }
+  .toast.show{ opacity:1; transform: translateX(-50%) translateY(0); }
+
+  .modal-overlay{
+    display:none; position:fixed; inset:0; background: rgba(33,29,24,0.55);
+    align-items:center; justify-content:center; z-index: 100; padding: 20px;
+  }
+  .modal-card{
+    background: var(--paper-card); border: 1px solid var(--brass); border-radius: 4px;
+    padding: 18px; width: min(340px, 100%); max-height: 88vh; overflow-y:auto;
+  }
+  .modal-head{ font-family:'Playfair Display', serif; font-weight:700; font-size: 16px; margin-bottom: 12px; text-align:center; }
+  .modal-photo-picker{ display:flex; justify-content:center; margin-bottom: 12px; }
+  .modal-photo-preview{
+    width:90px; height:112px; border: 1px dashed var(--brass); border-radius: 3px; overflow:hidden;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; background: var(--paper);
+    color: var(--ink-faint); font-family:'EB Garamond', serif; font-size: 10.5px; text-align:center; padding:4px;
+  }
+  .modal-card label{ display:block; font-family:'EB Garamond', serif; font-size: 12px; color: var(--ink-soft); margin-bottom: 10px; }
+  .modal-card input[type=text], .modal-card input[type=number], .modal-card input[type=password], .modal-card select{
+    width:100%; padding: 7px 8px; border: 1px solid var(--line); border-radius: 2px; margin-top: 4px;
+    font-family:'Noto Serif Thai', serif; font-size: 13px; background: var(--paper);
+  }
+  .modal-row-2{ display:flex; gap: 8px; }
+  .modal-row-2 label{ flex:1; }
+  .checkbox-row{ display:flex; align-items:center; gap:8px; }
+  .checkbox-row input{ width:auto; margin-top:0; }
+  .stats-block{ background: var(--paper); border:1px solid var(--line); border-radius:3px; padding:6px 10px; margin-bottom:12px; }
+  details.stat-group{ margin: 6px 0; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  details.stat-group summary{
+    font-family:'Playfair Display', serif; font-weight:700; font-size: 12.5px; color: var(--brass);
+    cursor:pointer; padding: 6px 0; list-style: none;
+  }
+  details.stat-group summary::-webkit-details-marker{ display:none; }
+  details.stat-group summary::before{ content:'▸ '; }
+  details.stat-group[open] summary::before{ content:'▾ '; }
+  .stat-row{ display:flex; align-items:center; gap:8px; margin-bottom:7px; }
+  .stat-row label{ flex: 0 0 108px; margin-bottom:0; font-size:11px; }
+  .stat-row input[type=range]{ flex:1; accent-color: var(--brass); }
+  .stat-row .stat-val{ flex: 0 0 22px; text-align:right; font-family:'Playfair Display', serif; font-size:11.5px; font-weight:700; }
+  .overall-display{ text-align:center; font-family:'Playfair Display', serif; font-weight:700; font-size: 15px; color: var(--brass); margin-top: 4px; }
+  .modal-actions{ display:flex; justify-content:flex-end; gap: 8px; margin-top: 6px; flex-wrap:wrap; }
+  .btn-ghost{ background:none; border: 1px solid var(--ink-faint); padding: 7px 14px; border-radius: 2px; cursor:pointer; font-family:'EB Garamond', serif; font-size: 12.5px; }
+  .btn-solid{ background: var(--brass); color: var(--paper-card); border:none; padding: 7px 16px; border-radius: 2px; cursor:pointer; font-family:'EB Garamond', serif; font-size: 12.5px; font-weight:600; }
+  .btn-star{ background:none; border:1px solid var(--brass); color:var(--brass); padding:7px 14px; border-radius:2px; cursor:pointer; font-family:'EB Garamond', serif; font-size:12.5px; }
+
+  .profile-card{ text-align:center; }
+  .profile-card img{ width:110px; height:138px; object-fit:cover; border: 1px solid var(--line); border-radius: 3px; margin-bottom: 10px; }
+  .profile-name{ font-family:'Playfair Display', serif; font-weight:700; font-size: 18px; margin-bottom: 4px; }
+  .profile-overall{ font-family:'Playfair Display', serif; font-weight:700; font-size: 22px; color: var(--brass); margin-bottom: 8px; }
+  .profile-stats{ font-family:'EB Garamond', serif; font-size: 12.5px; line-height:1.7; color: var(--ink-soft); text-align:left; display:inline-block; margin-bottom: 10px; }
+  .profile-bars{ text-align:left; margin-bottom:8px; }
+  .bars-group-title{ font-family:'Playfair Display', serif; font-size:11.5px; font-weight:700; color:var(--brass); margin: 8px 0 4px; }
+  .bar-row{ display:flex; align-items:center; gap:6px; margin-bottom:4px; font-family:'EB Garamond', serif; font-size:10.5px; }
+  .bar-row .bar-label{ flex:0 0 96px; }
+  .bar-track{ flex:1; height:6px; background: var(--line); border-radius:3px; overflow:hidden; }
+  .bar-fill{ height:100%; }
+  .bar-row .bar-num{ flex:0 0 20px; text-align:right; font-weight:600; }
+  .vote-count{ font-family:'EB Garamond', serif; font-size:11px; color:var(--ink-faint); margin-top:2px; }
+
+  .confirm-text{ font-family:'EB Garamond', serif; font-size: 13.5px; text-align:center; margin-bottom: 16px; line-height:1.5; }
+
+  .vault-grid{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; max-height:50vh; overflow-y:auto; padding:6px 0; }
+  .vault-item{ width:74px; text-align:center; }
+  .vault-item img{ width:74px; height:92px; object-fit:cover; border:1px solid var(--line); border-radius:3px; }
+  .vault-item .vname{ font-family:'EB Garamond', serif; font-size:10px; margin:3px 0; word-break:break-word; }
+  .vault-item button{
+    font-family:'EB Garamond', serif; font-size:9.5px; padding:3px 6px; border-radius:2px;
+    border:1px solid var(--brass); background:var(--paper-card); color:var(--brass); cursor:pointer;
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="captureArea">
+  <header>
+    <div class="crest-slot edit-only" id="logoSlot">
+      <span class="plus-icon">＋</span>
+      <span class="clear-x">✕</span>
+    </div>
+    <div class="eyebrow">Atelier Roster · Est. This Year</div>
+    <h1 id="titleText">ทำเนียบทีม</h1>
+    <p class="sub" id="subText">แตะ "เพิ่มนักเตะ" เพื่ออัปโหลดรูปพร้อมประวัติ · แตะสั้นดูประวัติ · แตะค้างเลือกย้ายตำแหน่ง</p>
+    <div class="header-btns edit-only">
+      <button class="title-edit-btn" id="editTitleBtn">แก้ไขชื่อบอร์ด</button>
+      <button class="title-edit-btn" id="saveImageBtn">บันทึกเป็นรูปภาพ</button>
+      <button class="title-edit-btn" id="undoBtn">↺ ย้อนกลับ</button>
+      <button class="title-edit-btn" id="themeBtn">🎨 ธีม</button>
+      <button class="title-edit-btn" id="soundBtn">🔊 เสียง</button>
+      <button class="title-edit-btn" id="viewLinkBtn">🔗 ลิงก์ดูอย่างเดียว</button>
+    </div>
+    <div class="header-btns" style="display:none" id="viewOnlyBtns">
+      <button class="title-edit-btn" id="saveImageBtn2">บันทึกเป็นรูปภาพ</button>
+    </div>
+    <div class="mode-switch">
+      <button class="mode-btn active" id="mode11Btn">11 คน</button>
+      <button class="mode-btn" id="mode7Btn">7 คน (2 ฝั่ง)</button>
+    </div>
+    <div class="status" id="statusText">กำลังเชื่อมต่อ...</div>
+  </header>
+
+  <div class="section-label">คลังภาพ</div>
+  <input type="text" class="search-input" id="searchInput" placeholder="ค้นหาชื่อนักเตะ...">
+  <div class="tray-panel"><div class="tray" id="tray"></div></div>
+  <p class="hint">แตะสั้น = ดูประวัติ · แตะค้าง = เลือกย้ายตำแหน่ง</p>
+
+  <div id="mode11Content">
+    <div class="section-label edit-only">คณะกรรมการ</div>
+    <div class="pyramid edit-only" id="mgmtPyramid"></div>
+
+    <div class="section-label">แผนการเล่น</div>
+    <div class="formation-picker edit-only" id="formationPicker"></div>
+    <div class="header-btns edit-only" style="margin-bottom:10px;">
+      <button class="title-edit-btn" id="randomDrawBtn">🎲 สุ่มจัดทีม</button>
+    </div>
+
+    <div class="stats-bar" id="statsBar"></div>
+
+    <div class="dark-panel pitch" id="pitchPanel">
+      <div class="pitch-halfline"></div>
+      <div class="pitch-circle"></div>
+      <div class="pitch-box-outer"></div>
+      <div class="pitch-box-inner"></div>
+      <div class="pitch-spot"></div>
+      <div class="pitch-rows" id="pitchFormation"></div>
+    </div>
+
+    <div class="section-label edit-only" style="color:var(--brass)">ตัวสำรอง</div>
+    <div class="dark-panel subs-panel edit-only"><div class="flat-row wrap-row" id="subsRow"></div></div>
+
+    <div class="section-label edit-only" style="color:var(--brass)">ทีมงาน</div>
+    <div class="dark-panel staff-panel edit-only"><div class="flat-row wrap-row" id="staffRow"></div></div>
+
+    <div class="section-label edit-only" style="color:var(--brass)">หน่วยพยาบาล</div>
+    <div class="dark-panel medical-panel edit-only"><div class="flat-row wrap-row" id="medicalRow"></div></div>
+  </div>
+
+  <div id="mode7Content" style="display:none">
+    <div class="section-label">แผนฝั่งน้ำเงิน</div>
+    <div class="formation-picker edit-only" id="formationPickerBlue"></div>
+    <div class="section-label">แผนฝั่งแดง</div>
+    <div class="formation-picker edit-only" id="formationPickerRed"></div>
+    <div class="header-btns edit-only" style="margin-bottom:6px;">
+      <button class="title-edit-btn" id="randomDraw7Btn">🎲 สุ่มทั้ง 2 ทีม (รวมโกล)</button>
+    </div>
+
+    <div class="dark-panel pitch-full" id="pitchFullPanel" style="margin-top:6px;">
+      <div class="pitch-full-mid"></div>
+      <div class="pitch-full-circle"></div>
+      <div class="team-label blue">ทีมน้ำเงิน</div>
+      <div class="half-block blue-half" id="blueHalf"></div>
+      <div class="team-label red">ทีมแดง</div>
+      <div class="half-block red-half" id="redHalf"></div>
+    </div>
+  </div>
+
+  <footer>บันทึกอัตโนมัติผ่าน Supabase และใช้ร่วมกันกับทุกคนที่เปิดลิงก์นี้ · <a class="edit-only" id="resetAll">ล้างบอร์ดทั้งหมด</a> · <a class="edit-only" id="vaultBtn">🔒 คลังลับ</a></footer>
+</div>
+
+<input type="file" id="fileInput" accept="image/*">
+<input type="file" id="formPhotoInput" accept="image/*">
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="nameOverlay">
+  <div class="modal-card">
+    <div class="modal-head">คุณคือใคร?</div>
+    <p class="confirm-text">ใส่ชื่อเล่นไว้ เพื่อให้เพื่อนรู้ว่าใครแก้บอร์ดล่าสุด</p>
+    <label>ชื่อเล่น<input type="text" id="nameInput" placeholder="เช่น เบียร์"></label>
+    <div class="modal-actions" style="justify-content:center">
+      <button class="btn-solid" id="nameSaveBtn">เริ่มใช้งาน</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="playerFormOverlay">
+  <div class="modal-card">
+    <div class="modal-head" id="formHeadText">เพิ่มนักเตะใหม่</div>
+    <div class="modal-photo-picker" id="formPhotoPicker">
+      <div class="modal-photo-preview" id="formPhotoPreview"><span>แตะเพื่อเลือกรูป</span></div>
+    </div>
+    <label>ชื่อ<input type="text" id="formName" placeholder="เช่น ธนกร"></label>
+    <div class="modal-row-2">
+      <label>ส่วนสูง (ซม.)<input type="number" id="formHeight" placeholder="170"></label>
+      <label>อายุ<input type="number" id="formAge" placeholder="17"></label>
+    </div>
+    <div class="modal-row-2">
+      <label>เบอร์เสื้อ<input type="number" id="formNumber" placeholder="10"></label>
+      <label>เท้าที่ถนัด
+        <select id="formFoot">
+          <option value="">— ไม่ระบุ —</option>
+          <option value="ขวา">ขวา</option>
+          <option value="ซ้าย">ซ้าย</option>
+          <option value="สองข้าง">สองข้าง</option>
+        </select>
+      </label>
+    </div>
+    <label class="checkbox-row"><input type="checkbox" id="formCaptain"> ตั้งเป็นกัปตันทีม</label>
+    <label>หมายเหตุ<input type="text" id="formNote" placeholder="เช่น ถนัด CF"></label>
+
+    <div class="stats-block" id="statsContainer"></div>
+    <div class="overall-display">เรตติ้งรวม: <span id="formOverall">50</span></div>
+
+    <div class="modal-actions" style="margin-top:12px;">
+      <button class="btn-ghost" id="formCancelBtn">ยกเลิก</button>
+      <button class="btn-solid" id="formSaveBtn">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="profileOverlay">
+  <div class="modal-card profile-card">
+    <img id="profileImg" src="">
+    <div class="profile-name" id="profileName"></div>
+    <div class="profile-overall" id="profileOverall"></div>
+    <div class="profile-stats" id="profileStats"></div>
+    <div class="profile-bars" id="profileBars"></div>
+    <div class="vote-count" id="voteCount"></div>
+    <div class="modal-actions" style="justify-content:center">
+      <button class="btn-star" id="voteBtn">⭐ โหวต MVP</button>
+      <button class="btn-ghost edit-only" id="profileEditBtn">แก้ไขข้อมูล</button>
+      <button class="btn-solid" id="profileCloseBtn">ปิด</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="formationConfirmOverlay">
+  <div class="modal-card">
+    <div class="modal-head" id="formationConfirmHead">ยืนยันเปลี่ยนแผน?</div>
+    <p class="confirm-text">ตัวจริงในสนามส่วนนี้จะถูกย้ายกลับไปคลังภาพ<br>คุณแน่ใจหรือไม่?</p>
+    <div class="modal-actions" style="justify-content:center">
+      <button class="btn-ghost" id="formationCancelBtn">ยกเลิก</button>
+      <button class="btn-solid" id="formationConfirmBtn">ยืนยัน เปลี่ยนแผน</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="vaultPinOverlay">
+  <div class="modal-card">
+    <div class="modal-head">🔒 คลังลับ</div>
+    <p class="confirm-text">ใส่รหัสเพื่อเข้าดูรูปที่สำรองไว้ทั้งหมด<br>(ไม่มีวันถูกลบ ต่อให้ลบจากคลังปกติแล้ว)</p>
+    <label>รหัส<input type="password" id="vaultPinInput" placeholder="••••••••"></label>
+    <div class="modal-actions" style="justify-content:center">
+      <button class="btn-ghost" id="vaultPinCancelBtn">ยกเลิก</button>
+      <button class="btn-solid" id="vaultPinConfirmBtn">ปลดล็อก</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="vaultListOverlay">
+  <div class="modal-card" style="width:min(400px,100%)">
+    <div class="modal-head">คลังลับ — ทั้งหมด <span id="vaultCount">0</span> คน</div>
+    <div class="vault-grid" id="vaultGrid"></div>
+    <div class="modal-actions" style="justify-content:center">
+      <button class="btn-solid" id="vaultCloseBtn">ปิด</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== Supabase ===== */
+const SUPABASE_URL = 'https://envchhxekrjunfavjfnl.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_smZG-atYFyKQV-0bgaesxg_vxBtvHrn';
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const ROW_ID = 'main';
+const VAULT_PIN = '16032552';
+/* ===================== */
+
+const isViewOnly = new URLSearchParams(location.search).get('view') === '1';
+if(isViewOnly) document.body.classList.add('view-only');
+
+const SILHOUETTE_DARK = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="8" r="4" stroke="#211D18" stroke-width="1.3"/><path d="M4 20c0-4.5 3.5-7 8-7s8 2.5 8 7" stroke="#211D18" stroke-width="1.3"/></svg>`;
+const SILHOUETTE_LIGHT = SILHOUETTE_DARK.replace(/#211D18/g, '#F3ECDD');
+
+const ROLE_TH = { LW:'ปีกซ้าย', RW:'ปีกขวา', CF:'กองหน้า', CM:'กองกลาง', AM:'กลางรุก', DM:'กลางรับ',
+  LB:'แบ็คซ้าย', RB:'แบ็คขวา', CB:'กองหลัง', LM:'กองกลางซ้าย', RM:'กองกลางขวา', LWB:'วิงแบ็คซ้าย', RWB:'วิงแบ็คขวา', GK:'ผู้รักษาประตู',
+  FW:'กองหน้า', MF:'กองกลาง', DF:'กองหลัง' };
+function R(code){ return { en: code, th: ROLE_TH[code] || code }; }
+
+const FORMATIONS = {
+  '4-3-3':    [ [R('LW'),R('CF'),R('RW')], [R('CM'),R('CM'),R('CM')], [R('LB'),R('CB'),R('CB'),R('RB')], [R('GK')] ],
+  '4-3-1-2':  [ [R('CF'),R('CF')], [R('AM')], [R('CM'),R('CM'),R('CM')], [R('LB'),R('CB'),R('CB'),R('RB')], [R('GK')] ],
+  '4-2-3-1':  [ [R('CF')], [R('LW'),R('AM'),R('RW')], [R('DM'),R('DM')], [R('LB'),R('CB'),R('CB'),R('RB')], [R('GK')] ],
+  '4-2-1-3':  [ [R('LW'),R('CF'),R('RW')], [R('AM')], [R('DM'),R('DM')], [R('LB'),R('CB'),R('CB'),R('RB')], [R('GK')] ],
+  '3-4-3':    [ [R('LW'),R('CF'),R('RW')], [R('LM'),R('CM'),R('CM'),R('RM')], [R('CB'),R('CB'),R('CB')], [R('GK')] ],
+  '3-4-2-1':  [ [R('CF')], [R('AM'),R('AM')], [R('LM'),R('CM'),R('CM'),R('RM')], [R('CB'),R('CB'),R('CB')], [R('GK')] ],
+  '3-5-2':    [ [R('CF'),R('CF')], [R('LWB'),R('CM'),R('CM'),R('CM'),R('RWB')], [R('CB'),R('CB'),R('CB')], [R('GK')] ],
+};
+
+const FORMATIONS7 = {
+  '2-3-1': { fw:1, mf:3, df:2 },
+  '3-2-1': { fw:1, mf:2, df:3 },
+  '1-3-2': { fw:2, mf:3, df:1 },
+  '3-1-2': { fw:2, mf:1, df:3 },
+  '2-1-3': { fw:3, mf:1, df:2 },
+};
+function build7Rows(cfg){
+  const rows = [];
+  if(cfg.fw>0) rows.push(Array.from({length:cfg.fw}, ()=>R('FW')));
+  if(cfg.mf>0) rows.push(Array.from({length:cfg.mf}, ()=>R('MF')));
+  if(cfg.df>0) rows.push(Array.from({length:cfg.df}, ()=>R('DF')));
+  rows.push([R('GK')]);
+  return rows;
+}
+
+/* ===== 26-stat system ===== */
+const STAT_GROUPS = {
+  attack: { title:'การบุก', items:[
+    {key:'insight_att', label:'การรับรู้ในเกมบุก'},
+    {key:'ball_control', label:'การควบคุมบอล'},
+    {key:'dribbling', label:'การเลี้ยงบอล'},
+    {key:'tight_poss', label:'บอลติดเท้า'},
+    {key:'low_pass', label:'การจ่ายบอลเรียดพื้น'},
+    {key:'lofted_pass', label:'การจ่ายบอลโด่ง'},
+    {key:'finishing', label:'การจบสกอร์'},
+    {key:'heading', label:'การโหม่ง'},
+    {key:'set_piece', label:'การยิงลูกตั้งเตะ'},
+    {key:'curl', label:'ลูกโค้ง'},
+  ]},
+  physical: { title:'ความแข็งแกร่ง', items:[
+    {key:'speed', label:'ความเร็ว'},
+    {key:'accel', label:'การเร่งความเร็ว'},
+    {key:'kick_power', label:'พลังการเตะ'},
+    {key:'jump', label:'การกระโดด'},
+    {key:'phys_contact', label:'การปะทะ'},
+    {key:'balance', label:'การทรงตัว'},
+    {key:'stamina', label:'พลังงาน'},
+  ]},
+  defense: { title:'ตั้งรับ', items:[
+    {key:'insight_def', label:'การรับรู้ในเกมรับ'},
+    {key:'def_engage', label:'การมีส่วนร่วมในเกมรับ'},
+    {key:'tackling', label:'การสกัดบอล'},
+    {key:'aggression', label:'ความดุดัน'},
+  ]},
+  gk: { title:'ผู้รักษาประตู', items:[
+    {key:'gk_awareness', label:'การรับรู้ของ GK'},
+    {key:'gk_catch', label:'การคว้าบอลของ GK'},
+    {key:'gk_parry', label:'การปัดบอลของ GK'},
+    {key:'gk_reflex', label:'การตอบสนองของ GK'},
+    {key:'gk_reach', label:'ระยะเอื้อมของ GK'},
+  ]},
+};
+const ALL_STAT_KEYS = Object.values(STAT_GROUPS).flatMap(g=>g.items.map(i=>i.key));
+
+function buildStatsFormHTML(){
+  return Object.values(STAT_GROUPS).map(group => `
+    <details class="stat-group">
+      <summary>${group.title}</summary>
+      ${group.items.map(s=>`
+        <div class="stat-row">
+          <label>${s.label}</label>
+          <input type="range" min="1" max="99" id="stat_${s.key}" value="50">
+          <span class="stat-val" id="val_${s.key}">50</span>
+        </div>`).join('')}
+    </details>
+  `).join('');
+}
+function statColor(v){
+  if(v >= 80) return 'var(--good)';
+  if(v >= 60) return 'var(--mid)';
+  return 'var(--bad)';
+}
+
+const mgmtRows = [
+  [{id:'president', th:'ประธาน', en:'President'}],
+  [{id:'ceo', th:'ซีอีโอ', en:'CEO'}, {id:'vp', th:'รองประธาน', en:'Vice Pres.'}],
+  [{id:'m1', th:'กรรมการ'}, {id:'m2', th:'กรรมการ'}],
+  [{id:'m3', th:'กรรมการ'}, {id:'m4', th:'กรรมการ'}, {id:'m5', th:'กรรมการ'}],
+];
+const SUBS_SLOTS = [1,2,3,4,5,6].map(n=>({id:`sub${n}`, th:`สำรอง ${n}`, en:'SUB'}));
+const STAFF_SLOTS = [
+  {id:'staff_coach', th:'หัวหน้าโค้ช', en:'Coach'}, {id:'staff_asst', th:'ผู้ช่วยโค้ช', en:'Staff'},
+  {id:'staff_ball1', th:'เด็กเก็บบอล', en:'Ball Boy'}, {id:'staff_ball2', th:'เด็กเก็บบอล', en:'Ball Boy'},
+  {id:'staff_line1', th:'ไลน์แมน', en:'Lineman'}, {id:'staff_line2', th:'ไลน์แมน', en:'Lineman'},
+];
+const MEDICAL_SLOTS = [ {id:'med1', th:'หน่วยพยาบาล', en:'Medic'}, {id:'med2', th:'หน่วยพยาบาล', en:'Medic'} ];
+
+let board = {
+  title: 'ทำเนียบทีม', pool: [], assignments: {}, formation: '4-2-1-3',
+  assignments7: {}, formation7red: '2-3-1', formation7blue: '3-2-1',
+  votes: {}, theme: 'atelier', lastEditedBy: '', lastEditedAt: '', vault: []
+};
+let selected = null;
+let formEditContext = null;
+let formPhotoDataUrl = null;
+let profileContext = null;
+let pendingFormationKey = null;
+let pendingFormationSide = null;
+let searchQuery = '';
+let historyStack = [];
+let currentMode = '11';
+let soundOn = true;
+let editorName = localStorage.getItem('atelier_editor_name') || '';
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._timer); t._timer = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+function setStatus(msg){
+  const s = document.getElementById('statusText');
+  let extra = '';
+  if(board.lastEditedBy) extra = `<br>แก้ไขล่าสุดโดย ${board.lastEditedBy} · ${formatTime(board.lastEditedAt)}`;
+  if(s) s.innerHTML = msg + extra;
+}
+function formatTime(iso){
+  if(!iso) return '';
+  const d = new Date(iso);
+  return d.toLocaleString('th-TH', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+}
+function safeVibrate(){ try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){} }
+function safeParse(s){ try{ return JSON.parse(s); }catch(e){ return null; } }
+function uid(){ return 'p' + Math.random().toString(36).slice(2,10); }
+function showOverlay(id){ document.getElementById(id).style.display='flex'; }
+function hideOverlay(id){ document.getElementById(id).style.display='none'; }
+
+function playBeep(){
+  if(!soundOn) return;
+  try{
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type='sine'; o.frequency.value=740; g.gain.value=0.08;
+    o.connect(g); g.connect(ctx.destination); o.start();
+    setTimeout(()=>{ o.stop(); ctx.close(); }, 90);
+  }catch(e){}
+}
+
+function pushHistory(){
+  historyStack.push(JSON.stringify(board));
+  if(historyStack.length > 15) historyStack.shift();
+}
+function undo(){
+  if(!historyStack.length){ toast('ไม่มีการกระทำให้ย้อนกลับ'); return; }
+  board = JSON.parse(historyStack.pop());
+  selected = null;
+  save(); renderAll();
+  toast('ย้อนกลับแล้ว');
+}
+
+async function save(){
+  if(isViewOnly) return;
+  board.lastEditedBy = editorName || 'ไม่ระบุชื่อ';
+  board.lastEditedAt = new Date().toISOString();
+  try{
+    const { error } = await supabaseClient.from('board_data').upsert({ id: ROW_ID, value: board });
+    if(error) throw error;
+    setStatus('บันทึกแล้ว · ทุกคนเห็นข้อมูลนี้');
+  }catch(err){ console.error(err); setStatus('บันทึกไม่สำเร็จ — เช็ก Supabase URL/Key'); }
+}
+
+function getPlayerObject(payload){
+  if(!payload) return null;
+  if(payload.source==='pool') return board.pool.find(p=>p.id===payload.id);
+  if(payload.source==='slot') return board.assignments[payload.fromSlotId];
+  if(payload.source==='slot7') return board.assignments7[payload.fromSlotId];
+  return null;
+}
+function clearOtherCaptains(exceptId){
+  board.pool.forEach(p=>{ if(p.id!==exceptId) p.captain=false; });
+  Object.values(board.assignments).forEach(p=>{ if(p && p.id!==exceptId) p.captain=false; });
+  Object.values(board.assignments7).forEach(p=>{ if(p && p.id!==exceptId) p.captain=false; });
+}
+
+function attachPress(el, {onTap, onLongPress}){
+  let timer=null, fired=false, sx=0, sy=0;
+  el.addEventListener('pointerdown', e=>{
+    if(e.target.closest('.trash')||e.target.closest('.clear-x')) return;
+    fired=false; sx=e.clientX; sy=e.clientY;
+    timer=setTimeout(()=>{ fired=true; safeVibrate(); onLongPress && onLongPress(); }, 450);
+  });
+  el.addEventListener('pointermove', e=>{
+    if(timer && (Math.abs(e.clientX-sx)>8 || Math.abs(e.clientY-sy)>8)){ clearTimeout(timer); timer=null; }
+  });
+  const clear=()=>{ if(timer){ clearTimeout(timer); timer=null; } };
+  el.addEventListener('pointerup', e=>{
+    if(e.target.closest('.trash')||e.target.closest('.clear-x')){ clear(); return; }
+    clear();
+    if(!fired) onTap && onTap();
+  });
+  el.addEventListener('pointerleave', clear);
+  el.addEventListener('pointercancel', clear);
+}
+
+function isNew(p){
+  if(!p.addedAt) return false;
+  return (Date.now() - p.addedAt) < (3*24*60*60*1000);
+}
+function topVotedId(){
+  let max=0, id=null;
+  Object.entries(board.votes||{}).forEach(([pid,v])=>{ if(v>max){ max=v; id=pid; } });
+  return max>0 ? id : null;
+}
+function badgesHTML(p){
+  let h = '';
+  const crownId = topVotedId();
+  if(crownId === p.id) h += `<span class="crown-badge">👑</span>`;
+  if(p.overall) h += `<span class="stat-badge">${p.overall}</span>`;
+  if(p.number) h += `<span class="jersey-badge">${p.number}</span>`;
+  if(p.captain) h += `<span class="captain-badge">C</span>`;
+  if(isNew(p)) h += `<span class="new-badge">ใหม่</span>`;
+  return h;
+}
+
+function renderTray(){
+  const tray = document.getElementById('tray');
+  let html = isViewOnly ? '' : `<div class="add-plate edit-only" id="addPlate"><span class="plus-icon">＋</span><span>เพิ่มนักเตะ</span></div>`;
+  const list = board.pool.filter(p => !searchQuery || (p.name||'').toLowerCase().includes(searchQuery.toLowerCase()));
+  if(board.pool.length === 0){
+    html += `<div class="tray-empty">ยังไม่มีนักเตะ${isViewOnly?'':' — กด "เพิ่มนักเตะ"'}</div>`;
+  } else if(list.length === 0){
+    html += `<div class="tray-empty">ไม่พบชื่อที่ค้นหา</div>`;
+  } else {
+    html += list.map(p => `
+      <div class="proof ${selected && selected.id===p.id && selected.source==='pool' ? 'selected':''}" draggable="true" data-id="${p.id}" data-source="pool">
+        <span class="pin"></span><img src="${p.image}" draggable="false">${badgesHTML(p)}<span class="trash edit-only" data-trash="${p.id}">✕</span>
+      </div>`).join('');
+  }
+  tray.innerHTML = html;
+  const addPlate = document.getElementById('addPlate');
+  if(addPlate) addPlate.addEventListener('click', openAddForm);
+
+  tray.querySelectorAll('.proof').forEach(el=>{
+    const p = board.pool.find(p=>p.id===el.dataset.id);
+    attachPress(el, {
+      onTap: ()=>{
+        if(selected && selected.source==='pool' && selected.id===p.id){ selected=null; renderAll(); return; }
+        openProfile({source:'pool', id:p.id, image:p.image});
+      },
+      onLongPress: ()=>{
+        if(isViewOnly) return;
+        selected = {source:'pool', id:p.id, image:p.image}; renderAll(); toast('เลือกแล้ว · แตะตำแหน่งที่ต้องการวาง');
+      }
+    });
+    el.addEventListener('dragstart', (e)=>{
+      e.dataTransfer.setData('text/plain', JSON.stringify({source:'pool', id:p.id, image:p.image}));
+    });
+  });
+  tray.querySelectorAll('.trash').forEach(x=>{
+    x.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      pushHistory();
+      board.pool = board.pool.filter(p=>p.id !== x.dataset.trash);
+      if(selected && selected.id === x.dataset.trash) selected = null;
+      save(); renderAll();
+    });
+  });
+  tray.addEventListener('dragover', (e)=>e.preventDefault());
+  tray.addEventListener('drop', (e)=>{
+    e.preventDefault();
+    const payload = safeParse(e.dataTransfer.getData('text/plain'));
+    if(payload && payload.source === 'slot') unassignSlot(payload.fromSlotId, true);
+    if(payload && payload.source === 'slot7') unassignSlot7(payload.fromSlotId, true);
+  });
+}
+
+function slotTemplate(slot, flat){
+  return `
+    <div class="slot-wrap ${flat?'flat':''}">
+      <div class="slot" data-id="${slot.id}">
+        <div class="slot-frame"></div>
+        <span class="corner tl"></span><span class="corner tr"></span>
+        <span class="corner bl"></span><span class="corner br"></span>
+      </div>
+      <div class="role"><span class="code">${slot.en || slot.th}</span>${slot.en ? `<small>${slot.th}</small>` : ''}</div>
+    </div>`;
+}
+
+function renderFormationPicker(){
+  const wrap = document.getElementById('formationPicker');
+  wrap.innerHTML = Object.keys(FORMATIONS).map(key =>
+    `<button class="formation-btn ${board.formation===key?'active':''}" data-key="${key}">${key}</button>`).join('');
+  wrap.querySelectorAll('.formation-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      if(btn.dataset.key === board.formation) return;
+      pendingFormationKey = btn.dataset.key; pendingFormationSide = '11';
+      document.getElementById('formationConfirmHead').textContent = 'ยืนยันเปลี่ยนแผน?';
+      showOverlay('formationConfirmOverlay');
+    });
+  });
+
+  const wrapRed = document.getElementById('formationPickerRed');
+  wrapRed.innerHTML = Object.keys(FORMATIONS7).map(key =>
+    `<button class="formation-btn ${board.formation7red===key?'active':''}" data-key="${key}">${key}</button>`).join('');
+  wrapRed.querySelectorAll('.formation-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      if(btn.dataset.key === board.formation7red) return;
+      pendingFormationKey = btn.dataset.key; pendingFormationSide = 'red';
+      document.getElementById('formationConfirmHead').textContent = 'ยืนยันเปลี่ยนแผนทีมแดง?';
+      showOverlay('formationConfirmOverlay');
+    });
+  });
+
+  const wrapBlue = document.getElementById('formationPickerBlue');
+  wrapBlue.innerHTML = Object.keys(FORMATIONS7).map(key =>
+    `<button class="formation-btn ${board.formation7blue===key?'active':''}" data-key="${key}">${key}</button>`).join('');
+  wrapBlue.querySelectorAll('.formation-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      if(btn.dataset.key === board.formation7blue) return;
+      pendingFormationKey = btn.dataset.key; pendingFormationSide = 'blue';
+      document.getElementById('formationConfirmHead').textContent = 'ยืนยันเปลี่ยนแผนทีมน้ำเงิน?';
+      showOverlay('formationConfirmOverlay');
+    });
+  });
+}
+
+document.getElementById('formationCancelBtn').addEventListener('click', ()=>{
+  pendingFormationKey = null; pendingFormationSide = null; hideOverlay('formationConfirmOverlay');
+});
+document.getElementById('formationConfirmBtn').addEventListener('click', ()=>{
+  if(pendingFormationKey && pendingFormationSide) applyFormation(pendingFormationSide, pendingFormationKey);
+  pendingFormationKey = null; pendingFormationSide = null;
+  hideOverlay('formationConfirmOverlay');
+});
+document.getElementById('formationConfirmOverlay').addEventListener('click', (e)=>{
+  if(e.target.id === 'formationConfirmOverlay'){ pendingFormationKey=null; pendingFormationSide=null; hideOverlay('formationConfirmOverlay'); }
+});
+
+function applyFormation(side, key){
+  pushHistory();
+  if(side === '11'){
+    Object.keys(board.assignments).forEach(slotId=>{
+      if(slotId.startsWith('start_')){ board.pool.push(board.assignments[slotId]); delete board.assignments[slotId]; }
+    });
+    board.formation = key;
+  } else if(side === 'red'){
+    Object.keys(board.assignments7).forEach(slotId=>{
+      if(slotId.startsWith('sev_red_')){ board.pool.push(board.assignments7[slotId]); delete board.assignments7[slotId]; }
+    });
+    board.formation7red = key;
+  } else if(side === 'blue'){
+    Object.keys(board.assignments7).forEach(slotId=>{
+      if(slotId.startsWith('sev_blue_')){ board.pool.push(board.assignments7[slotId]); delete board.assignments7[slotId]; }
+    });
+    board.formation7blue = key;
+  }
+  selected = null;
+  save(); renderAll();
+  toast('เปลี่ยนแผนแล้ว ตัวจริงส่วนนี้กลับคลังภาพ');
+}
+
+function computeStats(){
+  const starters = Object.keys(board.assignments).filter(k=>k.startsWith('start_')).map(k=>board.assignments[k]);
+  const withOverall = starters.filter(p=>p.overall);
+  const withAge = starters.filter(p=>p.age);
+  const withHeight = starters.filter(p=>p.height);
+  const avg = (arr, key) => arr.length ? Math.round(arr.reduce((a,p)=>a+p[key],0)/arr.length) : '—';
+  return {
+    rating: avg(withOverall,'overall'),
+    age: avg(withAge,'age'),
+    height: avg(withHeight,'height'),
+  };
+}
+function renderStatsBar(){
+  const s = computeStats();
+  document.getElementById('statsBar').innerHTML = `
+    <div class="stat"><b>${s.rating}</b><span>เรตติ้งเฉลี่ย</span></div>
+    <div class="stat"><b>${s.age}</b><span>อายุเฉลี่ย</span></div>
+    <div class="stat"><b>${s.height}</b><span>ส่วนสูงเฉลี่ย (ซม.)</span></div>
+  `;
+}
+
+function renderChart(){
+  document.getElementById('mgmtPyramid').innerHTML = mgmtRows.map(row =>
+    `<div class="prow" data-cols="${row.length}">${row.map(s=>slotTemplate(s,false)).join('')}</div>`).join('');
+
+  const rows = FORMATIONS[board.formation];
+  document.getElementById('pitchFormation').innerHTML = rows.map((row, ri) =>
+    `<div class="frow" data-cols="${row.length}">${row.map((r,ci)=>{
+      const slot = { id:`start_${r.en}_${ri}_${ci}`, th:r.th, en:r.en };
+      return slotTemplate(slot,false);
+    }).join('')}</div>`).join('');
+
+  document.getElementById('subsRow').innerHTML = SUBS_SLOTS.map(s=>slotTemplate(s,true)).join('');
+  document.getElementById('staffRow').innerHTML = STAFF_SLOTS.map(s=>slotTemplate(s,true)).join('');
+  document.getElementById('medicalRow').innerHTML = MEDICAL_SLOTS.map(s=>slotTemplate(s,true)).join('');
+
+  const redRowsCorrect = build7Rows(FORMATIONS7[board.formation7red]);
+  document.getElementById('redHalf').innerHTML = redRowsCorrect.map((row,ri)=>
+    `<div class="frow" data-cols="${row.length}">${row.map((r,ci)=>{
+      const slot = { id:`sev_red_${r.en}_${ri}_${ci}`, th:r.th, en:r.en };
+      return slotTemplate(slot,false);
+    }).join('')}</div>`).join('');
+
+  const blueRowsRaw = build7Rows(FORMATIONS7[board.formation7blue]);
+  const blueRowsCorrect = blueRowsRaw.slice().reverse();
+  document.getElementById('blueHalf').innerHTML = blueRowsCorrect.map((row,ri)=>
+    `<div class="frow" data-cols="${row.length}">${row.map((r,ci)=>{
+      const slot = { id:`sev_blue_${r.en}_${ri}_${ci}`, th:r.th, en:r.en };
+      return slotTemplate(slot,false);
+    }).join('')}</div>`).join('');
+
+  renderFormationPicker();
+  renderStatsBar();
+  bindAllSlots();
+  bindLogoSlot();
+}
+
+function bindAllSlots(){
+  document.querySelectorAll('.slot').forEach(slotEl=>{
+    const id = slotEl.dataset.id;
+    const is7 = id.startsWith('sev_');
+    const occupant = is7 ? board.assignments7[id] : board.assignments[id];
+    const isDark = !!slotEl.closest('.dark-panel');
+    const selSource = is7 ? 'slot7' : 'slot';
+    const isSelectedSlot = selected && selected.source===selSource && selected.fromSlotId===id;
+    slotEl.classList.toggle('selected-slot', !!isSelectedSlot);
+
+    if(occupant){
+      slotEl.innerHTML = `<img src="${occupant.image}" draggable="true">${badgesHTML(occupant)}<span class="clear-x edit-only">✕</span>`;
+      slotEl.querySelector('img').addEventListener('dragstart', (e)=>{
+        e.dataTransfer.setData('text/plain', JSON.stringify({source:selSource, id: occupant.id, image: occupant.image, fromSlotId: id}));
+      });
+      const clearBtn = slotEl.querySelector('.clear-x');
+      if(clearBtn) clearBtn.addEventListener('click', (e)=>{ e.stopPropagation(); is7 ? unassignSlot7(id, true) : unassignSlot(id, true); });
+    } else {
+      slotEl.innerHTML = `<div class="slot-frame"></div>
+        <span class="corner tl"></span><span class="corner tr"></span>
+        <span class="corner bl"></span><span class="corner br"></span>
+        <div class="slot-silhouette">${isDark ? SILHOUETTE_LIGHT : SILHOUETTE_DARK}</div>`;
+    }
+
+    attachPress(slotEl, {
+      onTap: ()=>{
+        if(selected){ placeIntoSlot(id, is7); return; }
+        if(occupant){ openProfile({source:selSource, id:occupant.id, image:occupant.image, fromSlotId:id}); }
+      },
+      onLongPress: ()=>{
+        if(isViewOnly) return;
+        if(occupant){ selected = {source:selSource, id:occupant.id, image:occupant.image, fromSlotId:id}; renderAll(); toast('เลือกแล้ว · แตะตำแหน่งที่ต้องการวาง'); }
+      }
+    });
+
+    slotEl.addEventListener('dragover', (e)=>{ e.preventDefault(); slotEl.classList.add('slot-hover'); });
+    slotEl.addEventListener('dragleave', ()=> slotEl.classList.remove('slot-hover'));
+    slotEl.addEventListener('drop', (e)=>{
+      e.preventDefault(); slotEl.classList.remove('slot-hover');
+      const payload = safeParse(e.dataTransfer.getData('text/plain'));
+      if(payload) dropOnSlot(id, payload, is7);
+    });
+  });
+}
+
+function bindLogoSlot(){
+  const el = document.getElementById('logoSlot');
+  if(!el) return;
+  const occupant = board.assignments['logo'];
+  if(occupant){
+    el.innerHTML = `<img src="${occupant.image}" draggable="false"><span class="clear-x">✕</span>`;
+    el.querySelector('.clear-x').addEventListener('click', (e)=>{ e.stopPropagation(); pushHistory(); unassignLogo(); });
+  } else {
+    el.innerHTML = `<span class="plus-icon">＋</span><span class="clear-x">✕</span>`;
+  }
+  el.onclick = (e)=>{
+    if(e.target.closest('.clear-x')) return;
+    if(selected){ placeIntoSlot('logo', false); }
+    else { document.getElementById('fileInput').click(); }
+  };
+}
+function unassignLogo(){ delete board.assignments['logo']; save(); renderAll(); }
+
+function placeIntoSlot(targetSlotId, is7){
+  if(!selected) return;
+  dropOnSlot(targetSlotId, selected, is7);
+  selected = null;
+}
+
+function dropOnSlot(slotId, payload, is7){
+  pushHistory();
+  const incoming = getPlayerObject(payload) || { id: payload.id, image: payload.image };
+  const targetMap = is7 ? board.assignments7 : board.assignments;
+  const occupant = targetMap[slotId];
+
+  if(payload.source === 'pool'){
+    board.pool = board.pool.filter(p=>p.id !== payload.id);
+    if(occupant) board.pool.push(occupant);
+    targetMap[slotId] = incoming;
+  } else if(payload.source === 'slot' || payload.source === 'slot7'){
+    const fromMap = payload.source === 'slot7' ? board.assignments7 : board.assignments;
+    const fromId = payload.fromSlotId;
+    if(fromMap === targetMap && fromId === slotId){ historyStack.pop(); save(); renderAll(); return; }
+    if(occupant){ fromMap[fromId] = occupant; targetMap[slotId] = incoming; }
+    else { delete fromMap[fromId]; targetMap[slotId] = incoming; }
+  }
+  selected = null;
+  save(); renderAll();
+  playBeep();
+  toast('วางตำแหน่งแล้ว');
+}
+
+function unassignSlot(slotId, doSave){
+  const occupant = board.assignments[slotId];
+  if(!occupant) return;
+  pushHistory();
+  delete board.assignments[slotId];
+  board.pool.push(occupant);
+  if(doSave){ save(); renderAll(); toast('ย้ายกลับคลังภาพแล้ว'); }
+}
+function unassignSlot7(slotId, doSave){
+  const occupant = board.assignments7[slotId];
+  if(!occupant) return;
+  pushHistory();
+  delete board.assignments7[slotId];
+  board.pool.push(occupant);
+  if(doSave){ save(); renderAll(); toast('ย้ายกลับคลังภาพแล้ว'); }
+}
+
+function randomDraw(){
+  pushHistory();
+  Object.keys(board.assignments).forEach(slotId=>{
+    if(slotId.startsWith('start_')){ board.pool.push(board.assignments[slotId]); delete board.assignments[slotId]; }
+  });
+  const rows = FORMATIONS[board.formation];
+  const slotIds = [];
+  rows.forEach((row, ri) => row.forEach((r, ci) => slotIds.push(`start_${r.en}_${ri}_${ci}`)));
+  const shuffled = [...board.pool].sort(()=>Math.random()-0.5);
+  slotIds.forEach((sid, i)=>{
+    if(shuffled[i]){
+      board.assignments[sid] = shuffled[i];
+      board.pool = board.pool.filter(p=>p.id !== shuffled[i].id);
+    }
+  });
+  save(); renderAll();
+  toast('สุ่มจัดทีมแล้ว');
+}
+
+function randomDraw7Both(){
+  pushHistory();
+  Object.keys(board.assignments7).forEach(slotId=>{
+    board.pool.push(board.assignments7[slotId]); delete board.assignments7[slotId];
+  });
+  const redRows = build7Rows(FORMATIONS7[board.formation7red]);
+  const redSlotIds = [];
+  redRows.forEach((row,ri)=> row.forEach((r,ci)=> redSlotIds.push(`sev_red_${r.en}_${ri}_${ci}`)));
+
+  const blueRows = build7Rows(FORMATIONS7[board.formation7blue]);
+  const blueSlotIds = [];
+  blueRows.forEach((row,ri)=> row.forEach((r,ci)=> blueSlotIds.push(`sev_blue_${r.en}_${ri}_${ci}`)));
+
+  const needed = redSlotIds.length + blueSlotIds.length;
+  const shuffled = [...board.pool].sort(()=>Math.random()-0.5);
+  const allSlotIds = [...redSlotIds, ...blueSlotIds];
+  allSlotIds.forEach((sid, i)=>{
+    if(shuffled[i]){
+      board.assignments7[sid] = shuffled[i];
+      board.pool = board.pool.filter(p=>p.id !== shuffled[i].id);
+    }
+  });
+  save(); renderAll();
+  if(shuffled.length < needed) toast(`สุ่มแล้ว (คลังมีไม่พอครบ ${needed} คน จัดได้เท่าที่มี)`);
+  else toast('สุ่มทั้ง 2 ทีมแล้ว รวมโกล');
+}
+
+function renderAll(){ renderTray(); renderChart(); }
+
+function resizeImage(file, maxW, maxH){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = (e)=>{
+      const img = new Image();
+      img.onload = ()=>{
+        let w = img.width, h = img.height;
+        const ratio = Math.min(maxW/w, maxH/h, 1);
+        w = Math.round(w*ratio); h = Math.round(h*ratio);
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
+      };
+      img.onerror = reject; img.src = e.target.result;
+    };
+    reader.onerror = reject; reader.readAsDataURL(file);
+  });
+}
+
+document.getElementById('fileInput').addEventListener('change', async (e)=>{
+  const file = e.target.files[0]; e.target.value='';
+  if(!file) return;
+  try{
+    pushHistory();
+    const dataUrl = await resizeImage(file, 300, 300);
+    board.assignments['logo'] = { id: uid(), image: dataUrl };
+    await save(); renderAll();
+    toast('อัปโหลดโลโก้แล้ว');
+  }catch(err){ console.error(err); }
+});
+
+document.getElementById('searchInput').addEventListener('input', (e)=>{
+  searchQuery = e.target.value;
+  renderTray();
+});
+
+function recomputeOverall(){
+  const vals = ALL_STAT_KEYS.map(k=>Number(document.getElementById('stat_'+k).value));
+  const overall = Math.round(vals.reduce((a,b)=>a+b,0)/vals.length);
+  document.getElementById('formOverall').textContent = overall;
+  return overall;
+}
+function attachStatListeners(){
+  ALL_STAT_KEYS.forEach(k=>{
+    document.getElementById('stat_'+k).addEventListener('input', (e)=>{
+      document.getElementById('val_'+k).textContent = e.target.value;
+      recomputeOverall();
+    });
+  });
+}
+document.getElementById('statsContainer').innerHTML = buildStatsFormHTML();
+attachStatListeners();
+
+function openAddForm(){
+  formEditContext = null; formPhotoDataUrl = null;
+  document.getElementById('formName').value='';
+  document.getElementById('formHeight').value='';
+  document.getElementById('formAge').value='';
+  document.getElementById('formNumber').value='';
+  document.getElementById('formFoot').value='';
+  document.getElementById('formCaptain').checked=false;
+  document.getElementById('formNote').value='';
+  ALL_STAT_KEYS.forEach(k=>{
+    document.getElementById('stat_'+k).value = 50;
+    document.getElementById('val_'+k).textContent = 50;
+  });
+  recomputeOverall();
+  document.getElementById('formPhotoPreview').innerHTML = '<span>แตะเพื่อเลือกรูป</span>';
+  document.getElementById('formHeadText').textContent = 'เพิ่มนักเตะใหม่';
+  showOverlay('playerFormOverlay');
+}
+
+function openEditForm(payload){
+  const player = getPlayerObject(payload);
+  if(!player) return;
+  formEditContext = payload;
+  formPhotoDataUrl = player.image;
+  document.getElementById('formName').value = player.name || '';
+  document.getElementById('formHeight').value = player.height || '';
+  document.getElementById('formAge').value = player.age || '';
+  document.getElementById('formNumber').value = player.number || '';
+  document.getElementById('formFoot').value = player.foot || '';
+  document.getElementById('formCaptain').checked = !!player.captain;
+  document.getElementById('formNote').value = player.note || '';
+  ALL_STAT_KEYS.forEach(k=>{
+    const v = player[k] || 50;
+    document.getElementById('stat_'+k).value = v;
+    document.getElementById('val_'+k).textContent = v;
+  });
+  recomputeOverall();
+  document.getElementById('formPhotoPreview').innerHTML = `<img src="${player.image}" style="width:100%;height:100%;object-fit:cover;">`;
+  document.getElementById('formHeadText').textContent = 'แก้ไขข้อมูลนักเตะ';
+  showOverlay('playerFormOverlay');
+}
+
+document.getElementById('formPhotoPicker').addEventListener('click', ()=> document.getElementById('formPhotoInput').click());
+document.getElementById('formPhotoInput').addEventListener('change', async (e)=>{
+  const file = e.target.files[0]; e.target.value='';
+  if(!file) return;
+  try{
+    const dataUrl = await resizeImage(file, 260, 330);
+    formPhotoDataUrl = dataUrl;
+    document.getElementById('formPhotoPreview').innerHTML = `<img src="${dataUrl}" style="width:100%;height:100%;object-fit:cover;">`;
+  }catch(err){ console.error(err); }
+});
+
+document.getElementById('formCancelBtn').addEventListener('click', ()=> hideOverlay('playerFormOverlay'));
+document.getElementById('playerFormOverlay').addEventListener('click', (e)=>{
+  if(e.target.id === 'playerFormOverlay') hideOverlay('playerFormOverlay');
+});
+
+document.getElementById('formSaveBtn').addEventListener('click', async ()=>{
+  if(!formPhotoDataUrl){ toast('กรุณาเลือกรูปก่อน'); return; }
+  pushHistory();
+  const name = document.getElementById('formName').value.trim();
+  const heightVal = document.getElementById('formHeight').value;
+  const ageVal = document.getElementById('formAge').value;
+  const numberVal = document.getElementById('formNumber').value;
+  const footVal = document.getElementById('formFoot').value;
+  const captainVal = document.getElementById('formCaptain').checked;
+  const noteVal = document.getElementById('formNote').value.trim();
+
+  const statVals = {};
+  ALL_STAT_KEYS.forEach(k=>{ statVals[k] = Number(document.getElementById('stat_'+k).value); });
+  const overall = recomputeOverall();
+
+  const playerData = Object.assign({
+    image: formPhotoDataUrl,
+    name: name || 'ไม่ระบุชื่อ',
+    height: heightVal ? Number(heightVal) : undefined,
+    age: ageVal ? Number(ageVal) : undefined,
+    number: numberVal ? Number(numberVal) : undefined,
+    foot: footVal || undefined,
+    captain: captainVal,
+    note: noteVal || undefined,
+    overall,
+  }, statVals);
+
+  let newId; let isNewPlayer = false;
+  if(formEditContext){
+    newId = formEditContext.id;
+    const existingPlayer = getPlayerObject(formEditContext);
+    const updated = Object.assign({ id: newId, addedAt: existingPlayer ? existingPlayer.addedAt : Date.now() }, playerData);
+    if(formEditContext.source === 'pool'){
+      const idx = board.pool.findIndex(p=>p.id===newId);
+      if(idx > -1) board.pool[idx] = updated;
+    } else if(formEditContext.source === 'slot'){
+      board.assignments[formEditContext.fromSlotId] = updated;
+    } else if(formEditContext.source === 'slot7'){
+      board.assignments7[formEditContext.fromSlotId] = updated;
+    }
+  } else {
+    newId = uid();
+    isNewPlayer = true;
+    const fresh = Object.assign({ id: newId, addedAt: Date.now() }, playerData);
+    board.pool.push(fresh);
+    if(!board.vault) board.vault = [];
+    board.vault.push(Object.assign({}, fresh, { vaultId: uid(), savedAt: Date.now() }));
+  }
+  if(captainVal) clearOtherCaptains(newId);
+
+  hideOverlay('playerFormOverlay');
+  await save(); renderAll();
+  toast(isNewPlayer ? 'บันทึกนักเตะแล้ว (สำรองไว้ในคลังลับด้วย)' : 'บันทึกข้อมูลนักเตะแล้ว');
+});
+
+function openProfile(payload){
+  const player = getPlayerObject(payload);
+  if(!player) return;
+  profileContext = payload;
+  document.getElementById('profileImg').src = player.image;
+  document.getElementById('profileName').textContent = (player.captain?'© ':'') + (player.name || 'ไม่ระบุชื่อ');
+  document.getElementById('profileOverall').textContent = player.overall ? player.overall : '—';
+  const stats = [];
+  if(player.number) stats.push(`เบอร์เสื้อ: ${player.number}`);
+  if(player.height) stats.push(`ส่วนสูง: ${player.height} ซม.`);
+  if(player.age) stats.push(`อายุ: ${player.age} ปี`);
+  if(player.foot) stats.push(`เท้าที่ถนัด: ${player.foot}`);
+  if(player.note) stats.push(`หมายเหตุ: ${player.note}`);
+  document.getElementById('profileStats').innerHTML = stats.length ? stats.map(s=>`<div>${s}</div>`).join('') : '';
+
+  let barsHtml = '';
+  Object.values(STAT_GROUPS).forEach(group=>{
+    const rows = group.items.filter(it=>player[it.key]).map(it=>{
+      const val = player[it.key];
+      return `<div class="bar-row"><span class="bar-label">${it.label}</span><div class="bar-track"><div class="bar-fill" style="width:${val}%; background:${statColor(val)}"></div></div><span class="bar-num">${val}</span></div>`;
+    }).join('');
+    if(rows) barsHtml += `<div class="bars-group-title">${group.title}</div>${rows}`;
+  });
+  document.getElementById('profileBars').innerHTML = barsHtml;
+
+  const voteN = (board.votes && board.votes[player.id]) || 0;
+  document.getElementById('voteCount').textContent = voteN > 0 ? `ได้รับ ${voteN} โหวต` : 'ยังไม่มีใครโหวต';
+  showOverlay('profileOverlay');
+}
+
+document.getElementById('profileCloseBtn').addEventListener('click', ()=> hideOverlay('profileOverlay'));
+document.getElementById('profileOverlay').addEventListener('click', (e)=>{
+  if(e.target.id === 'profileOverlay') hideOverlay('profileOverlay');
+});
+document.getElementById('profileEditBtn').addEventListener('click', ()=>{
+  hideOverlay('profileOverlay');
+  if(profileContext) openEditForm(profileContext);
+});
+document.getElementById('voteBtn').addEventListener('click', async ()=>{
+  if(!profileContext) return;
+  const player = getPlayerObject(profileContext);
+  if(!player) return;
+  if(!board.votes) board.votes = {};
+  board.votes[player.id] = (board.votes[player.id]||0) + 1;
+  await save();
+  openProfile(profileContext);
+  renderAll();
+  toast('โหวตแล้ว!');
+});
+
+document.getElementById('editTitleBtn').addEventListener('click', async ()=>{
+  const next = prompt('ชื่อบอร์ด:', board.title);
+  if(next === null || !next.trim()) return;
+  pushHistory();
+  board.title = next.trim();
+  document.getElementById('titleText').textContent = board.title;
+  await save();
+});
+
+document.getElementById('undoBtn').addEventListener('click', undo);
+document.getElementById('randomDrawBtn').addEventListener('click', randomDraw);
+document.getElementById('randomDraw7Btn').addEventListener('click', randomDraw7Both);
+
+document.getElementById('themeBtn').addEventListener('click', ()=>{
+  board.theme = board.theme === 'club' ? 'atelier' : 'club';
+  document.body.classList.toggle('theme-club', board.theme==='club');
+  save();
+  toast('เปลี่ยนธีมแล้ว');
+});
+
+document.getElementById('soundBtn').addEventListener('click', ()=>{
+  soundOn = !soundOn;
+  toast(soundOn ? 'เปิดเสียงแล้ว' : 'ปิดเสียงแล้ว');
+});
+
+document.getElementById('viewLinkBtn').addEventListener('click', async ()=>{
+  const url = location.origin + location.pathname + '?view=1';
+  try{
+    await navigator.clipboard.writeText(url);
+    toast('คัดลอกลิงก์ดูอย่างเดียวแล้ว');
+  }catch(e){
+    prompt('คัดลอกลิงก์นี้:', url);
+  }
+});
+
+async function saveAsImage(){
+  toast('กำลังสร้างรูปภาพ...');
+  try{
+    const target = document.getElementById('captureArea');
+    const canvas = await html2canvas(target, { backgroundColor: '#F3ECDD', scale: 2, useCORS: true });
+    const link = document.createElement('a');
+    link.download = (board.title || 'roster') + '.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }catch(err){ console.error(err); toast('สร้างรูปภาพไม่สำเร็จ'); }
+}
+document.getElementById('saveImageBtn').addEventListener('click', saveAsImage);
+document.getElementById('saveImageBtn2').addEventListener('click', saveAsImage);
+
+document.getElementById('resetAll').addEventListener('click', async ()=>{
+  if(!confirm('ล้างรูปและตำแหน่งทั้งหมดใช่ไหม? (คลังลับจะไม่ถูกล้าง)')) return;
+  pushHistory();
+  board.pool = []; board.assignments = {}; board.assignments7 = {}; selected = null;
+  await save(); renderAll();
+  toast('ล้างบอร์ดแล้ว');
+});
+
+document.getElementById('vaultBtn').addEventListener('click', ()=>{
+  document.getElementById('vaultPinInput').value = '';
+  showOverlay('vaultPinOverlay');
+});
+document.getElementById('vaultPinCancelBtn').addEventListener('click', ()=> hideOverlay('vaultPinOverlay'));
+document.getElementById('vaultPinOverlay').addEventListener('click', (e)=>{
+  if(e.target.id === 'vaultPinOverlay') hideOverlay('vaultPinOverlay');
+});
+document.getElementById('vaultPinConfirmBtn').addEventListener('click', ()=>{
+  const val = document.getElementById('vaultPinInput').value;
+  if(val !== VAULT_PIN){ toast('รหัสไม่ถูกต้อง'); return; }
+  hideOverlay('vaultPinOverlay');
+  renderVaultList();
+  showOverlay('vaultListOverlay');
+});
+function renderVaultList(){
+  const vault = board.vault || [];
+  document.getElementById('vaultCount').textContent = vault.length;
+  const grid = document.getElementById('vaultGrid');
+  if(vault.length === 0){
+    grid.innerHTML = `<div class="tray-empty">ยังไม่มีข้อมูลในคลังลับ</div>`;
+    return;
+  }
+  grid.innerHTML = vault.slice().reverse().map(v => `
+    <div class="vault-item">
+      <img src="${v.image}">
+      <div class="vname">${v.name || 'ไม่ระบุชื่อ'}</div>
+      <button data-restore="${v.vaultId}">กู้คืน</button>
+    </div>
+  `).join('');
+  grid.querySelectorAll('[data-restore]').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const vid = btn.dataset.restore;
+      const item = vault.find(v=>v.vaultId===vid);
+      if(!item) return;
+      pushHistory();
+      const restored = Object.assign({}, item, { id: uid(), addedAt: Date.now() });
+      delete restored.vaultId; delete restored.savedAt;
+      board.pool.push(restored);
+      await save(); renderAll();
+      toast(`กู้คืน "${item.name}" กลับคลังภาพแล้ว`);
+    });
+  });
+}
+document.getElementById('vaultCloseBtn').addEventListener('click', ()=> hideOverlay('vaultListOverlay'));
+document.getElementById('vaultListOverlay').addEventListener('click', (e)=>{
+  if(e.target.id === 'vaultListOverlay') hideOverlay('vaultListOverlay');
+});
+
+document.getElementById('mode11Btn').addEventListener('click', ()=>{
+  currentMode = '11';
+  document.getElementById('mode11Btn').classList.add('active');
+  document.getElementById('mode7Btn').classList.remove('active');
+  document.getElementById('mode11Content').style.display = '';
+  document.getElementById('mode7Content').style.display = 'none';
+});
+document.getElementById('mode7Btn').addEventListener('click', ()=>{
+  currentMode = '7';
+  document.getElementById('mode7Btn').classList.add('active');
+  document.getElementById('mode11Btn').classList.remove('active');
+  document.getElementById('mode7Content').style.display = '';
+  document.getElementById('mode11Content').style.display = 'none';
+});
+
+document.getElementById('nameSaveBtn').addEventListener('click', ()=>{
+  const val = document.getElementById('nameInput').value.trim();
+  editorName = val || 'ไม่ระบุชื่อ';
+  localStorage.setItem('atelier_editor_name', editorName);
+  hideOverlay('nameOverlay');
+});
+
+async function loadAll(){
+  try{
+    const { data, error } = await supabaseClient.from('board_data').select('value').eq('id', ROW_ID).maybeSingle();
+    if(error) throw error;
+    if(data && data.value){
+      board.title = data.value.title || board.title;
+      board.pool = Array.isArray(data.value.pool) ? data.value.pool : [];
+      board.assignments = data.value.assignments || {};
+      board.assignments7 = data.value.assignments7 || {};
+      board.formation = FORMATIONS[data.value.formation] ? data.value.formation : board.formation;
+      board.formation7red = FORMATIONS7[data.value.formation7red] ? data.value.formation7red : board.formation7red;
+      board.formation7blue = FORMATIONS7[data.value.formation7blue] ? data.value.formation7blue : board.formation7blue;
+      board.votes = data.value.votes || {};
+      board.theme = data.value.theme || 'atelier';
+      board.lastEditedBy = data.value.lastEditedBy || '';
+      board.lastEditedAt = data.value.lastEditedAt || '';
+      board.vault = Array.isArray(data.value.vault) ? data.value.vault : [];
+    }
+    setStatus('เชื่อมต่อสำเร็จ · ทุกคนเห็นข้อมูลเดียวกัน');
+  }catch(err){ console.error(err); setStatus('เชื่อมต่อไม่สำเร็จ — เช็ก Supabase URL/Key'); }
+  document.getElementById('titleText').textContent = board.title;
+  document.body.classList.toggle('theme-club', board.theme==='club');
+  if(isViewOnly){
+    document.getElementById('viewOnlyBtns').style.display='flex';
+  } else if(!editorName){
+    showOverlay('nameOverlay');
+  }
+  renderAll();
+}
+
+loadAll();
+</script>
+</body>
+</html>
